@@ -25,6 +25,7 @@ import org.json.JSONObject
 
 private const val ORIGIN="https://toolnexaai.com"
 private const val MAX_EXPORT=16*1024*1024
+private const val EDITOR_CHROME_SCRIPT = """(function(){if(window.top!==window.self||location.origin!=='https://toolnexaai.com')return;const apply=()=>{if(document.getElementById('nexa-native-workspace-css'))return;const root=document.head||document.documentElement;if(!root)return;const s=document.createElement('style');s.id='nexa-native-workspace-css';s.textContent="html body .premium-shell > #flagship-workspace-drawer,\nhtml body .premium-shell > .premium-menu-backdrop,\nhtml body .premium-shell > .site-skip-link,\nhtml body .premium-shell > .premium-mobile-nav,\nhtml body .premium-shell > .premium-main > .flagship-top,\nhtml body .premium-shell > .premium-main > .editorial-footer,\nhtml body .premium-shell > .premium-main > .studio-premium-nav,\nhtml body .tool-search-guide .tool-related-grid { display:none !important; }\nhtml body .premium-shell { display:block !important; min-height:100vh !important; padding:0 !important; }\nhtml body .premium-shell > .premium-main { width:100% !important; max-width:none !important; margin:0 !important; padding:14px 12px 24px !important; min-width:0 !important; }\n";root.appendChild(s);};apply();if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply,{once:true});})();"""
 private fun trusted(uri:Uri):Boolean =
     uri.scheme=="https" && uri.host=="toolnexaai.com" && (uri.port==-1||uri.port==443) && uri.userInfo==null
 private fun blockedPath(uri:Uri):Boolean {
@@ -37,6 +38,8 @@ private fun blockedPath(uri:Uri):Boolean {
     var view by remember { mutableStateOf<WebView?>(null) }
     var chooser by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
     var loading by remember { mutableStateOf(true) }
+    var showMenu by remember { mutableStateOf(false) }
+    var confirmReload by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var payload by remember { mutableStateOf<ByteArray?>(null) }
     var exportName by remember { mutableStateOf("ToolNexa-export") }
@@ -66,15 +69,22 @@ private fun blockedPath(uri:Uri):Boolean {
         payload=null
     }}
     if(payload!=null&&!exporting) AlertDialog(onDismissRequest={payload=null},title={Text("Export ready")},text={Text("Save "+exportName+" to a folder on your device.")},confirmButton={Button(onClick={exporting=true;save.launch(exportName)}){Text("Save file")}},dismissButton={TextButton(onClick={payload=null}){Text("Cancel")}})
+    if(confirmReload) AlertDialog(onDismissRequest={confirmReload=false},title={Text("Refresh workspace?")},text={Text("Unsaved edits may be lost.")},confirmButton={Button(onClick={confirmReload=false;message="";exporting=false;view?.reload()}){Text("Refresh")}},dismissButton={TextButton(onClick={confirmReload=false}){Text("Cancel")}})
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Surface(tonalElevation=3.dp) {
             Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
                 TextButton(onClick=back){Text("‹ Tools")}
                 Column(Modifier.weight(1f)){
                     Text(tool.title,fontWeight=FontWeight.Bold,maxLines=2)
-                    Text("Online workspace",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
+                    Text("TOOLNEXA • STUDIO",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
                 }
-                TextButton(onClick={message="";exporting=false;view?.reload()}){Text("Reload")}
+                Box {
+                    TextButton(onClick={showMenu=true}){Text("Options")}
+                    DropdownMenu(expanded=showMenu,onDismissRequest={showMenu=false}) {
+                        DropdownMenuItem(text={Text("Refresh workspace")},onClick={showMenu=false;confirmReload=true})
+                        DropdownMenuItem(text={Text("Return to tools")},onClick={showMenu=false;back()})
+                    }
+                }
             }
         }
         if(loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -95,6 +105,9 @@ private fun blockedPath(uri:Uri):Boolean {
                 settings.setSupportMultipleWindows(false)
                 CookieManager.getInstance().setAcceptCookie(true)
                 CookieManager.getInstance().setAcceptThirdPartyCookies(this,false)
+                if(WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                    WebViewCompat.addDocumentStartJavaScript(this,EDITOR_CHROME_SCRIPT,setOf(ORIGIN))
+                }
                 webViewClient=object:WebViewClient(){
                     override fun shouldOverrideUrlLoading(v:WebView,request:WebResourceRequest):Boolean{
                         val u=request.url
@@ -103,7 +116,10 @@ private fun blockedPath(uri:Uri):Boolean {
                         return false
                     }
                     override fun onPageStarted(v:WebView,url:String?,favicon:Bitmap?){loading=true;if(url!=null&&(!trusted(Uri.parse(url))||blockedPath(Uri.parse(url)))){v.stopLoading();message="Navigation blocked.";loading=false}}
-                    override fun onPageFinished(v:WebView,url:String?){loading=false}
+                    override fun onPageFinished(v:WebView,url:String?){
+                        if(url!=null&&trusted(Uri.parse(url)))v.evaluateJavascript(EDITOR_CHROME_SCRIPT,null)
+                        loading=false
+                    }
                     override fun onReceivedError(v:WebView,request:WebResourceRequest,error:WebResourceError){if(request.isForMainFrame){loading=false;message="Unable to load the online workspace. Check your connection and reload."}}
                     override fun onReceivedHttpError(v:WebView,request:WebResourceRequest,response:WebResourceResponse){if(request.isForMainFrame){loading=false;message="Workspace returned HTTP "+response.statusCode}}
                 }

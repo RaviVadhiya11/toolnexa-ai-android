@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
                     item { Text("Sign in on the existing website. Native account sync and premium verification are not connected in this test version.") }
                     item { Button(onClick={open("/dashboard")},modifier=Modifier.fillMaxWidth()){Text("Open website account in browser")} }
                     item { OutlinedButton(onClick={open("")},modifier=Modifier.fillMaxWidth()){Text("Visit ToolNexa AI website")} }
-                    item { Text("Version 0.4 • Native preview • No live billing or ads") }
+                    item { Text("Version 0.5 • Native preview • No live billing or ads") }
                 }
             } else {
                 LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=16.dp)) {
