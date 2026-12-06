@@ -17,7 +17,7 @@ val catalog = listOf(
     Tool("restore", "Photo Restore & Colorizer", "Studio", false),
     Tool("batch", "Batch Pro+ ZIP Engine", "Studio", false),
     Tool("passport-social", "AI Passport & Social Size Studio", "Studio", false),
-    Tool("zip-maker", "Advanced ZIP Maker Studio", "Studio", false),
+    Tool("zip-maker", "Advanced ZIP Maker Studio", "Studio", true),
     Tool("word-counter", "Word Counter", "Text", true),
     Tool("case-converter", "Case Converter", "Text", true),
     Tool("text-reverser", "Text Reverser", "Text", true),
@@ -35,7 +35,7 @@ val catalog = listOf(
     Tool("image-to-jpg", "Image to JPG", "Image", true),
     Tool("image-to-webp", "Image to WebP", "Image", true),
     Tool("image-to-pdf", "Image to PDF", "PDF", true),
-    Tool("text-to-pdf", "Text to PDF", "PDF", false),
+    Tool("text-to-pdf", "Text to PDF", "PDF", true),
     Tool("merge-pdf", "Merge PDF", "PDF", false),
     Tool("split-pdf", "Split PDF", "PDF", false),
     Tool("pdf-compressor", "PDF Optimizer", "PDF", false),
@@ -75,7 +75,7 @@ val catalog = listOf(
     Tool("image-flipper", "Image Flipper", "Image", false),
     Tool("text-sorter", "Text Sorter", "Text", true),
     Tool("json-to-csv", "JSON to CSV Converter", "Developer", false),
-    Tool("sha-file-checker", "SHA File Checksum Checker", "Developer", false),
+    Tool("sha-file-checker", "SHA File Checksum Checker", "Developer", true),
     Tool("utm-campaign-builder", "UTM Campaign URL Builder", "Creator", false),
     Tool("seo-meta-generator", "SEO Meta Tags Generator", "Creator", false)
 )

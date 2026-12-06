@@ -31,9 +31,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            var darkMode by rememberSaveable { mutableStateOf(true) }
+            val prefs = remember { getSharedPreferences("toolnexa_workspace", MODE_PRIVATE) }
+            var darkMode by rememberSaveable { mutableStateOf(prefs.getBoolean("dark_mode",true)) }
             MaterialTheme(colorScheme=if(darkMode) dark else light) {
-                Surface(Modifier.fillMaxSize()) { Home(darkMode) { darkMode = !darkMode } }
+                Surface(Modifier.fillMaxSize()) { Home(darkMode) { darkMode = !darkMode; prefs.edit().putBoolean("dark_mode",darkMode).apply() } }
             }
         }
     }
@@ -53,12 +54,20 @@ class MainActivity : ComponentActivity() {
         favorites=if(tool.path in favorites) favorites-tool.path else favorites+tool.path
         prefs.edit().putStringSet("favorites", favorites.toSet()).apply()
     }
-    fun select(tool:Tool) { if(tool.native) active=tool else pendingWeb=tool }
+    var recent by remember { mutableStateOf(prefs.getString("recent","").orEmpty().split("|").filter{it.isNotBlank()}) }
+    fun select(tool:Tool) {
+        recent=(listOf(tool.path)+recent.filter{it!=tool.path}).take(6)
+        prefs.edit().putString("recent",recent.joinToString("|")).apply()
+        if(tool.native) active=tool else pendingWeb=tool
+    }
     fun open(path:String) { try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BASE+path))) } catch(e:Exception) { message="No browser available." } }
     BackHandler(active!=null || account) { active=null; account=false }
     if(active!=null) {
         val tool=active!!
-        if(tool.category=="Image" || tool.slug=="image-to-pdf") ImageTool(tool){active=null} else TextTool(tool){active=null}
+        when(tool.slug) {
+            "zip-maker","sha-file-checker","text-to-pdf" -> FileStudio(tool){active=null}
+            else -> if(tool.category=="Image" || tool.slug=="image-to-pdf") ImageTool(tool){active=null} else TextTool(tool){active=null}
+        }
         return
     }
     pendingWeb?.let { tool ->
@@ -81,14 +90,14 @@ class MainActivity : ComponentActivity() {
                     item { Text("Sign in on the existing website. Native account sync and premium verification are not connected in this test version.") }
                     item { Button(onClick={open("/dashboard")},modifier=Modifier.fillMaxWidth()){Text("Open website account in browser")} }
                     item { OutlinedButton(onClick={open("")},modifier=Modifier.fillMaxWidth()){Text("Visit ToolNexa AI website")} }
-                    item { Text("Version 0.2 • Native preview • No live billing or ads") }
+                    item { Text("Version 0.3 • Native preview • No live billing or ads") }
                 }
             } else {
                 LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=16.dp)) {
                     item { Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF35347C),Color(0xFF16435E))),RoundedCornerShape(24.dp)).padding(20.dp)) {
                         Text("YOUR DIGITAL STUDIO",color=Color(0xFFB7F7FF),fontSize=11.sp,fontWeight=FontWeight.Bold)
                         Text("Create. Convert.\nGet more done.",color=Color.White,fontSize=30.sp,lineHeight=35.sp,fontWeight=FontWeight.Bold)
-                        Spacer(Modifier.height(8.dp)); Text("74 tools & studios • 25 native previews",color=Color(0xFFE0E7FF),fontSize=13.sp)
+                        Spacer(Modifier.height(8.dp)); Text("74 tools & studios • 28 native previews",color=Color(0xFFE0E7FF),fontSize=13.sp)
                     } }
                     item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         listOf("Image" to "image-compressor","Business" to "gst-calculator","PDF" to "image-to-pdf").forEach { (label,id) ->
@@ -96,6 +105,16 @@ class MainActivity : ComponentActivity() {
                             Card(onClick={select(quick)},modifier=Modifier.weight(1f),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(12.dp)){Text(when(label){"Image"->"▧";"Business"->"₹";else->"▤"},fontSize=23.sp,color=MaterialTheme.colorScheme.primary);Text(label,fontWeight=FontWeight.Bold,fontSize=13.sp)}}
                         }
                     } }
+                    if(!favoriteOnly && recent.isNotEmpty()) {
+                        item { Text("Recently opened",fontWeight=FontWeight.Bold,fontSize=18.sp) }
+                        item { LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            items(recent.mapNotNull{p->catalog.find{it.path==p}},key={it.path}){t->
+                                Card(onClick={select(t)},modifier=Modifier.width(156.dp),shape=RoundedCornerShape(16.dp)){
+                                    Column(Modifier.padding(12.dp)){Text(t.category,fontSize=11.sp,color=MaterialTheme.colorScheme.primary);Text(t.title,fontWeight=FontWeight.SemiBold,maxLines=2)}
+                                }
+                            }
+                        } }
+                    }
                     item { Text("Developer preview: local tools do not yet use shared account limits. Other tools open the website in your browser.",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant) }
                     item { OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Search tools")},shape=RoundedCornerShape(18.dp)) }
                     item { LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) { items(listOf("All","Studio","Image","PDF","Business","Text","Developer","Creator")){c->FilterChip(selected=category==c,onClick={category=c},label={Text(c)})} } }

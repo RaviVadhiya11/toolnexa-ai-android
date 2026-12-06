@@ -1,7 +1,8 @@
 # ToolNexa AI — Native Android developer preview
 Kotlin + Jetpack Compose, independent of the production website.
-74 catalog entries (60 utilities and 14 studios); 25 local native tools, remaining 49 open the existing website externally.
+74 catalog entries (60 utilities and 14 studios); 28 local native tools, remaining 46 open the existing website externally.
 Native search, theme toggle, image picker, local image conversion, single-image PDF and Save As. v0.2 adds persistent favorites, quick access, export/result dialogs and native HEX/RGB, timestamps, JWT inspection, age/date difference, EMI and positional text comparison.
+v0.3 adds persistent theme, recent tools, ZIP archive creation (100 MB input cap), streaming SHA-256/SHA-512 checksums, and basic Latin multi-page text PDF export.
 ## Build
 JDK 17, Gradle 8.9, Android SDK 35. Run Android test build in Actions for debug APK, lint and unsigned release AAB. No Gradle wrapper bundled.
 ## Release blockers
