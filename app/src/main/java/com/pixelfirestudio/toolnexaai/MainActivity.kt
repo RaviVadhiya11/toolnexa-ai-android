@@ -49,7 +49,6 @@ class MainActivity : ComponentActivity() {
     val prefs=remember { context.getSharedPreferences("toolnexa_workspace", android.content.Context.MODE_PRIVATE) }
     var favorites by remember { mutableStateOf(prefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()) }
     var favoriteOnly by rememberSaveable { mutableStateOf(false) }
-    var pendingWeb by remember { mutableStateOf<Tool?>(null) }
     fun favorite(tool:Tool) {
         favorites=if(tool.path in favorites) favorites-tool.path else favorites+tool.path
         prefs.edit().putStringSet("favorites", favorites.toSet()).apply()
@@ -58,20 +57,18 @@ class MainActivity : ComponentActivity() {
     fun select(tool:Tool) {
         recent=(listOf(tool.path)+recent.filter{it!=tool.path}).take(6)
         prefs.edit().putString("recent",recent.joinToString("|")).apply()
-        if(tool.native) active=tool else pendingWeb=tool
+        active=tool
     }
     fun open(path:String) { try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BASE+path))) } catch(e:Exception) { message="No browser available." } }
     BackHandler(active!=null || account) { active=null; account=false }
     if(active!=null) {
         val tool=active!!
+        if(!tool.native) { WebWorkspace(tool){active=null}; return }
         when(tool.slug) {
             "zip-maker","sha-file-checker","text-to-pdf" -> FileStudio(tool){active=null}
             else -> if(tool.category=="Image" || tool.slug=="image-to-pdf") ImageTool(tool){active=null} else TextTool(tool){active=null}
         }
         return
-    }
-    pendingWeb?.let { tool ->
-        AlertDialog(onDismissRequest={pendingWeb=null}, title={Text(tool.title)}, text={Text("This workspace currently runs on ToolNexa AI website. Your web account and plan rules apply there.")}, confirmButton={Button(onClick={pendingWeb=null;open(tool.path)}){Text("Open website")}}, dismissButton={TextButton(onClick={pendingWeb=null}){Text("Cancel")}})
     }
     Scaffold(bottomBar={ NavigationBar {
         NavigationBarItem(selected=!account&&!favoriteOnly,onClick={account=false;favoriteOnly=false},icon={Text("⌂",fontSize=24.sp)},label={Text("Home")})
@@ -90,7 +87,7 @@ class MainActivity : ComponentActivity() {
                     item { Text("Sign in on the existing website. Native account sync and premium verification are not connected in this test version.") }
                     item { Button(onClick={open("/dashboard")},modifier=Modifier.fillMaxWidth()){Text("Open website account in browser")} }
                     item { OutlinedButton(onClick={open("")},modifier=Modifier.fillMaxWidth()){Text("Visit ToolNexa AI website")} }
-                    item { Text("Version 0.3 • Native preview • No live billing or ads") }
+                    item { Text("Version 0.4 • Native preview • No live billing or ads") }
                 }
             } else {
                 LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=16.dp)) {
@@ -115,7 +112,7 @@ class MainActivity : ComponentActivity() {
                             }
                         } }
                     }
-                    item { Text("Developer preview: local tools do not yet use shared account limits. Other tools open the website in your browser.",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant) }
+                    item { Text("Developer preview: local tools do not yet use shared account limits. Online tools run inside this app; website account rules apply.",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant) }
                     item { OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Search tools")},shape=RoundedCornerShape(18.dp)) }
                     item { LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) { items(listOf("All","Studio","Image","PDF","Business","Text","Developer","Creator")){c->FilterChip(selected=category==c,onClick={category=c},label={Text(c)})} } }
                     val filtered=catalog.filter{(!favoriteOnly || it.path in favorites) && (category=="All"||it.category==category) && (it.title.contains(query,true)||it.slug.contains(query,true))}
@@ -124,9 +121,9 @@ class MainActivity : ComponentActivity() {
                         Card(onClick={select(tool)},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)) {
                             Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.primaryContainer){Text(when(tool.category){"Studio"->"✦";"Image"->"▧";"PDF"->"▤";"Business"->"₹";"Developer"->"<>";else->"Aa"},Modifier.padding(12.dp),fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onPrimaryContainer)}
-                                Column(Modifier.weight(1f).padding(horizontal=12.dp)){Text(tool.title,fontWeight=FontWeight.SemiBold);Text(if(tool.native) "Native • Local preview" else tool.category+" • Opens website",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+                                Column(Modifier.weight(1f).padding(horizontal=12.dp)){Text(tool.title,fontWeight=FontWeight.SemiBold);Text(if(tool.native) "Native • Local preview" else tool.category+" • Online workspace",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)}
                                 TextButton(onClick={favorite(tool)},contentPadding=PaddingValues(4.dp),modifier=Modifier.size(44.dp)){Text(if(tool.path in favorites) "★" else "☆",fontSize=23.sp,color=MaterialTheme.colorScheme.primary)}
-                                Text(if(tool.native) "›" else "↗",fontSize=20.sp)
+                                Text("›",fontSize=20.sp)
                             }
                         }
                     }
